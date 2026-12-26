@@ -62,7 +62,7 @@ python -m eval.run
 docker build -t dellivery-ndr-rescue .
 docker run -p 8000:8000 --env-file .env dellivery-ndr-rescue
 ```
-2. **Vercel** (`vercel.json` + `api/index.py`): Deploy via Vercel CLI or GitHub integration and configure `DATABASE_URL` (PostgreSQL), `EVAL_HOOKS=1`, `CONSOLE_PASSWORD`, and `PII_SALT`.
+2. **Vercel** (`vercel.json` + `app/main.py` FastAPI entrypoint): Deploy via Vercel CLI or GitHub integration and configure `DATABASE_URL` (PostgreSQL), `EVAL_HOOKS=1`, `CONSOLE_PASSWORD`, and `PII_SALT`.
 
 For production, set `DATABASE_URL=postgresql://...`, a strong `PII_SALT`, and a non-default `CONSOLE_PASSWORD`. `postgres://` and `postgresql://` URLs are automatically normalized to `postgresql+asyncpg://`.
 

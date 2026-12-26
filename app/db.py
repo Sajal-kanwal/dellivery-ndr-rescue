@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from sqlalchemy import (
     JSON,
@@ -30,11 +31,22 @@ def utcnow() -> datetime:
 def normalize_database_url(url: str) -> str:
     u = url.strip()
     if u.startswith("postgres://"):
-        return "postgresql+asyncpg://" + u[len("postgres://"):]
-    if u.startswith("postgresql://") and "+asyncpg" not in u:
-        return "postgresql+asyncpg://" + u[len("postgresql://"):]
-    if u.startswith("sqlite:///") and "+aiosqlite" not in u:
+        u = "postgresql+asyncpg://" + u[len("postgres://"):]
+    elif u.startswith("postgresql://") and "+asyncpg" not in u:
+        u = "postgresql+asyncpg://" + u[len("postgresql://"):]
+    elif u.startswith("sqlite:///") and "+aiosqlite" not in u:
         return "sqlite+aiosqlite:///" + u[len("sqlite:///"):]
+
+    if u.startswith("postgresql+asyncpg://"):
+        parsed = urlparse(u)
+        if parsed.query:
+            # asyncpg rejects psycopg-style query parameters such as sslmode or pgbouncer
+            filtered = [
+                (k, v)
+                for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+                if k.lower() not in {"sslmode", "pgbouncer", "channel_binding"}
+            ]
+            u = urlunparse(parsed._replace(query=urlencode(filtered)))
     return u
 
 
@@ -181,8 +193,17 @@ def build_engine(database_url: str) -> AsyncEngine:
     kwargs: dict[str, Any] = {"future": True}
     if norm.startswith("sqlite+aiosqlite://"):
         kwargs["connect_args"] = {"check_same_thread": False}
-    elif os.getenv("VERCEL"):
-        kwargs["poolclass"] = NullPool
+    else:
+        connect_args: dict[str, Any] = {}
+        if "pooler.supabase.com" in norm or os.getenv("VERCEL"):
+            # Disabling statement cache ensures compatibility with Supavisor transaction pooling (port 6543)
+            connect_args["statement_cache_size"] = 0
+        if "supabase." in norm or "sslmode=require" in database_url.lower():
+            connect_args["ssl"] = "require"
+        if connect_args:
+            kwargs["connect_args"] = connect_args
+        if os.getenv("VERCEL"):
+            kwargs["poolclass"] = NullPool
     return create_async_engine(norm, **kwargs)
 
 
