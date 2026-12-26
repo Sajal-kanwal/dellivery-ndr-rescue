@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dellivery Support Chat</title>
+  <style>
+    :root {
+      --wa-header: #075e54;
+      --wa-bg: #efeae2;
+      --wa-in: #ffffff;
+      --wa-out: #d9fdd3;
+      --wa-human: #e7f3ff;
+      --wa-accent: #128c7e;
+      --text: #111b21;
+      --muted: #667781;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #d1d7db;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .phone {
+      width: 100%;
+      max-width: 480px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--wa-bg);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+    }
+    .header {
+      background: var(--wa-header);
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: #25d366; color: #075e54;
+      font-weight: 700; display: grid; place-items: center;
+    }
+    .title { font-size: 15px; font-weight: 600; }
+    .subtitle { font-size: 12px; opacity: 0.85; }
+    .badge {
+      font-size: 11px; padding: 3px 8px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.18); text-transform: uppercase;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.4;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.08);
+      word-wrap: break-word;
+    }
+    .msg.agent { align-self: flex-start; background: var(--wa-in); border-top-left-radius: 2px; }
+    .msg.human { align-self: flex-start; background: var(--wa-human); border-top-left-radius: 2px; border-left: 3px solid #2563eb; }
+    .msg.customer { align-self: flex-end; background: var(--wa-out); border-top-right-radius: 2px; }
+    .meta { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: right; }
+    .chips {
+      display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto;
+      background: #f6f6f6; border-top: 1px solid #e2e2e2;
+    }
+    .chip {
+      border: 1px solid #cbd5e1; background: #fff; color: var(--wa-header);
+      border-radius: 16px; padding: 5px 10px; font-size: 12px; cursor: pointer; white-space: nowrap;
+    }
+    .chip:hover { background: #eefaf7; }
+    .composer {
+      display: flex; gap: 8px; padding: 10px;
+      background: #f0f2f5; border-top: 1px solid #d9dee2;
+    }
+    .composer input {
+      flex: 1; padding: 10px 14px; border-radius: 22px; border: 1px solid #cbd5e1;
+      font-size: 14px; outline: none;
+    }
+    .composer button {
+      background: var(--wa-accent); color: #fff; border: none; border-radius: 22px;
+      padding: 0 18px; font-weight: 600; cursor: pointer;
+    }
+    .composer button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status-banner {
+      background: #fff3cd; color: #664d03; padding: 7px 12px; font-size: 12px; text-align: center;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="header">
+      <div class="header-left">
+        <div class="avatar">D</div>
+        <div>
+          <div class="title" id="brandTitle">Dellivery Delivery Support</div>
+          <div class="subtitle" id="subTitle">Loading order...</div>
+        </div>
+      </div>
+      <div class="badge" id="stateBadge">OPEN</div>
+    </div>
+    <div class="status-banner" id="statusBanner"></div>
+    <div class="messages" id="messages"></div>
+    <div class="chips" id="quickChips">
+      <button class="chip" onclick="sendQuick('Tomorrow morning')">Tomorrow morning</button>
+      <button class="chip" onclick="sendQuick('Day after tomorrow evening')">Day after tomorrow evening</button>
+      <button class="chip" onclick="sendQuick('Pay online via UPI')">Pay online</button>
+      <button class="chip" onclick="sendQuick('Yes, correct')">Yes, correct</button>
+      <button class="chip" onclick="sendQuick('STOP')">STOP</button>
+    </div>
+    <form class="composer" id="chatForm">
+      <input id="msgInput" type="text" placeholder="Type a message..." autocomplete="off" />
+      <button id="sendBtn" type="submit">Send</button>
+    </form>
+  </div>
+
+  <script>
+    const token = window.location.pathname.split('/').pop();
+    const messagesEl = document.getElementById('messages');
+    const msgInput = document.getElementById('msgInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const stateBadge = document.getElementById('stateBadge');
+    const brandTitle = document.getElementById('brandTitle');
+    const subTitle = document.getElementById('subTitle');
+    const statusBanner = document.getElementById('statusBanner');
+
+    let lastMsgCount = 0;
+
+    function fmtTime(iso) {
+      try {
+        return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } catch { return ''; }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    async function loadChat() {
+      const res = await fetch(`/api/chat/${encodeURIComponent(token)}`);
+      if (!res.ok) {
+        statusBanner.style.display = 'block';
+        statusBanner.textContent = 'Invalid or expired chat link.';
+        sendBtn.disabled = true;
+        return;
+      }
+      const data = await res.json();
+      brandTitle.textContent = `${data.brand} via Dellivery`;
+      subTitle.textContent = `AWB ${data.awb} · COD ₹${data.cod_amount || 0}`;
+      stateBadge.textContent = (data.state || '').toUpperCase();
+
+      if (data.state === 'opted_out') {
+        statusBanner.style.display = 'block';
+        statusBanner.textContent = 'You are opted out. No further messages will be sent.';
+      } else if (data.state === 'human') {
+        statusBanner.style.display = 'block';
+        statusBanner.textContent = 'A support specialist has joined this chat.';
+      } else {
+        statusBanner.style.display = 'none';
+      }
+
+      if (data.messages.length !== lastMsgCount) {
+        lastMsgCount = data.messages.length;
+        messagesEl.innerHTML = data.messages.map(m => {
+          const senderLabel = m.sender === 'human' ? 'Ops Specialist · ' : '';
+          return `<div class="msg ${m.sender}">
+            <div>${escapeHtml(m.text)}</div>
+            <div class="meta">${senderLabel}${fmtTime(m.at)}</div>
+          </div>`;
+        }).join('');
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+    }
+
+    async function sendText(text) {
+      if (!text.trim()) return;
+      sendBtn.disabled = true;
+      try {
+        await fetch(`/api/chat/${encodeURIComponent(token)}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        await loadChat();
+      } finally {
+        sendBtn.disabled = false;
+        msgInput.focus();
+      }
+    }
+
+    function sendQuick(text) { sendText(text); }
+
+    document.getElementById('chatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = msgInput.value;
+      msgInput.value = '';
+      await sendText(text);
+    });
+
+    loadChat();
+    setInterval(loadChat, 3000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+default:
+  tone: polite
+  languages:
+    - en
+    - hi
+    - hinglish
+    - ta
+  actions:
+    - reattempt
+    - address
+    - prepaid
+    - rto
+  ops_contact: "support@dellivery.in / 1800-200-3355"
+
+brands:
+  Plum:
+    tone: friendly
+  Mamaearth:
+    tone: friendly
+  Bewakoof:
+    tone: friendly
+  Snitch:
+    tone: crisp
+  boAt:
+    tone: crisp
+  Wakefit:
+    tone: polite
+  Sugar Cosmetics:
+    tone: friendly
+  Lenskart Lite:
+    tone: polite
+  Bombay Shaving Co:
+    tone: crisp
+  The Souled Store:
+    tone: friendly
+  # Example brand policy restricting prepaid switch
+  DemoNoPrepaidBrand:
+    tone: polite
+    actions:
+      - reattempt
+      - address
+      - rto

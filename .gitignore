@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+.env
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+eval_report.json
+Dellivery NDR Rescue design and build guide.md

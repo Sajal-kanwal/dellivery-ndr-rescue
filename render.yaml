@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: dellivery-ndr-rescue
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: EVAL_HOOKS
+        value: "1"
+      - key: ENABLE_POLLING
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: TMS_API_KEY
+        sync: false
+      - key: CONSOLE_PASSWORD
+        generateValue: true
+      - key: PII_SALT
+        generateValue: true

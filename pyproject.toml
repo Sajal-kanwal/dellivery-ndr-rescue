@@ -1,0 +1,10 @@
+[project]
+name = "dellivery-ndr-rescue"
+version = "0.1.0"
+description = "Dellivery NDR Rescue AI agent and ops console"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]
