@@ -1,210 +1,288 @@
+let consolePw = sessionStorage.getItem('ops_pw') || '';
 let selectedId = null;
-let password = sessionStorage.getItem('console_pw') || '';
-const replyDrafts = {};
-let lastDetailSignature = '';
 
-function headers() {
-  const h = { 'Content-Type': 'application/json' };
-  if (password) h['X-Console-Password'] = password;
-  return h;
-}
+const authOverlay = document.getElementById('authOverlay');
+const authErr = document.getElementById('authErr');
+const loginForm = document.getElementById('loginForm');
+const pwInput = document.getElementById('pwInput');
+const demoLoginBtn = document.getElementById('demoLoginBtn');
+const seedDemoBtn = document.getElementById('seedDemoBtn');
+const logoutBtn = document.getElementById('logoutBtn');
 
-function escapeHtml(s) {
+const fSearch = document.getElementById('fSearch');
+const fBrand = document.getElementById('fBrand');
+const fReason = document.getElementById('fReason');
+const fState = document.getElementById('fState');
+const fAttn = document.getElementById('fAttn');
+const convRowsEl = document.getElementById('convRows');
+const detailPanelEl = document.getElementById('detailPanel');
+const metricsGridEl = document.getElementById('metricsGrid');
+
+const urlParams = new URLSearchParams(window.location.search);
+const initialAwbParam = urlParams.get('awb') || '';
+const initialIdParam = urlParams.get('id') || '';
+if (initialAwbParam) fSearch.value = initialAwbParam;
+if (initialIdParam) selectedId = initialIdParam;
+
+function esc(s) {
   const d = document.createElement('div');
   d.textContent = s == null ? '' : String(s);
   return d.innerHTML;
 }
 
-function pct(v) { return `${((v || 0) * 100).toFixed(1)}%`; }
+function fmtDate(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return iso;
+  }
+}
 
 async function apiFetch(url, opts = {}) {
-  const res = await fetch(url, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
+  const headers = Object.assign({}, opts.headers || {});
+  if (consolePw) headers['X-Console-Password'] = consolePw;
+  const res = await fetch(url, Object.assign({}, opts, { headers }));
   if (res.status === 401) {
-    document.getElementById('authOverlay').style.display = 'grid';
+    authOverlay.classList.remove('hidden');
     throw new Error('Unauthorized');
   }
   return res;
 }
 
-document.getElementById('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const pw = document.getElementById('pwInput').value;
+async function checkSessionInfo() {
+  try {
+    const res = await fetch('/api/console/session-info');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.using_dev_default_password) {
+      demoLoginBtn.classList.remove('hidden');
+    }
+  } catch {}
+}
+
+async function performLogin(pw) {
+  authErr.textContent = '';
   const res = await fetch('/api/console/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: pw })
+    body: JSON.stringify({ password: pw }),
   });
   if (!res.ok) {
-    document.getElementById('authErr').textContent = 'Invalid password';
-    return;
+    authErr.textContent = 'Invalid console password';
+    return false;
   }
-  password = pw;
-  sessionStorage.setItem('console_pw', pw);
-  document.getElementById('authOverlay').style.display = 'none';
-  refreshAll();
+  consolePw = pw;
+  sessionStorage.setItem('ops_pw', consolePw);
+  authOverlay.classList.add('hidden');
+  await refreshAll();
+  return true;
+}
+
+loginForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  await performLogin(pwInput.value.trim());
+});
+
+demoLoginBtn.addEventListener('click', async () => {
+  await performLogin('dellivery-ops-dev');
+});
+
+logoutBtn.addEventListener('click', () => {
+  consolePw = '';
+  sessionStorage.removeItem('ops_pw');
+  authOverlay.classList.remove('hidden');
+});
+
+seedDemoBtn.addEventListener('click', async () => {
+  seedDemoBtn.disabled = true;
+  seedDemoBtn.textContent = 'Seeding...';
+  try {
+    await apiFetch('/api/console/demo-seed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reset: true }),
+    });
+    selectedId = null;
+    await refreshAll();
+  } finally {
+    seedDemoBtn.disabled = false;
+    seedDemoBtn.textContent = 'Reset Demo Queue';
+  }
 });
 
 async function loadMetrics() {
+  if (!consolePw) return;
   const res = await apiFetch('/api/metrics');
   const m = await res.json();
-  const brands = Object.keys(m.breakdowns?.brand || {}).sort();
-  const brandSel = document.getElementById('fBrand');
-  const currentBrand = brandSel.value;
-  if (brands.length > 0 && brandSel.options.length <= 1) {
-    brands.forEach(b => {
-      const opt = document.createElement('option');
-      opt.value = b; opt.textContent = b;
-      brandSel.appendChild(opt);
-    });
-    brandSel.value = currentBrand;
-  }
-
-  const cpr = m.cost_breakdown_inr?.cost_per_rescue;
-  const med = m.median_time_to_resolve_minutes;
-  document.getElementById('metricsGrid').innerHTML = `
-    <div class="metric-card"><div class="metric-label">Contacted</div><div class="metric-val">${pct(m.contacted_rate)}</div><div class="metric-note">${m.contacted} / ${m.total_ndrs} NDRs</div></div>
-    <div class="metric-card"><div class="metric-label">Resolved</div><div class="metric-val">${pct(m.resolved_rate)}</div><div class="metric-note">${m.resolved} confirmed outcomes</div></div>
-    <div class="metric-card"><div class="metric-label">Provisionally Rescued</div><div class="metric-val">${pct(m.rescued_rate)}</div><div class="metric-note">${m.provisionally_rescued} saved (awaiting delivery)</div></div>
-    <div class="metric-card"><div class="metric-label">Median Resolve Time</div><div class="metric-val">${med == null ? '—' : med + 'm'}</div><div class="metric-note">From failed attempt</div></div>
-    <div class="metric-card"><div class="metric-label">Cost / Rescue</div><div class="metric-val">${cpr == null ? '—' : '₹' + cpr}</div><div class="metric-note">Total ₹${m.cost_breakdown_inr?.total ?? 0}</div></div>
-    <div class="metric-card"><div class="metric-label">Needs Attention</div><div class="metric-val" style="color:${m.needs_attention_count ? '#dc2626' : '#0f172a'}">${m.needs_attention_count}</div><div class="metric-note">RTO ${m.rto_confirmed} · Opt-out ${m.opted_out}</div></div>
-  `;
+  const rescuedPct = m.rescued_rate != null ? `${Math.round(m.rescued_rate * 1000) / 10}%` : '0%';
+  const medMin = m.median_time_to_resolve_minutes != null ? `${m.median_time_to_resolve_minutes}m` : '—';
+  const cpr = m.cost_breakdown_inr && m.cost_breakdown_inr.cost_per_rescue != null
+    ? `₹${m.cost_breakdown_inr.cost_per_rescue}`
+    : '—';
+  const cards = [
+    { val: `${m.contacted} / ${m.total_ndrs}`, lbl: 'Contacted / Total NDRs' },
+    { val: `${m.resolved}`, lbl: 'Resolved' },
+    { val: `${m.provisionally_rescued} (${rescuedPct})`, lbl: 'Provisionally Rescued' },
+    { val: medMin, lbl: 'Median Time to Resolve' },
+    { val: `${m.needs_attention_count ?? 0}`, lbl: 'Needs Attention' },
+    { val: `${m.opted_out ?? 0}`, lbl: 'STOP Opt-Outs' },
+    { val: cpr, lbl: 'Cost / Rescue' },
+  ];
+  metricsGridEl.innerHTML = cards.map(c =>
+    `<div class="metric"><div class="val">${esc(c.val)}</div><div class="lbl">${esc(c.lbl)}</div></div>`
+  ).join('');
 }
 
 async function loadList() {
-  const p = new URLSearchParams();
-  const search = document.getElementById('fSearch').value.trim();
-  const brand = document.getElementById('fBrand').value;
-  const reason = document.getElementById('fReason').value;
-  const state = document.getElementById('fState').value;
-  const attn = document.getElementById('fAttn').checked;
-  if (search) p.set('search', search);
-  if (brand) p.set('brand', brand);
-  if (reason) p.set('reason', reason);
-  if (state) p.set('state', state);
-  if (attn) p.set('needs_attention', 'true');
+  if (!consolePw) return;
+  const qs = new URLSearchParams();
+  if (fSearch.value.trim()) qs.set('search', fSearch.value.trim());
+  if (fBrand.value.trim()) qs.set('brand', fBrand.value.trim());
+  if (fReason.value) qs.set('reason', fReason.value);
+  if (fState.value) qs.set('state', fState.value);
+  if (fAttn.checked) qs.set('needs_attention', 'true');
 
-  const res = await apiFetch('/api/conversations?' + p.toString());
+  const res = await apiFetch(`/api/conversations?${qs.toString()}`);
   const data = await res.json();
-  document.getElementById('convRows').innerHTML = data.items.map(c => `
-    <tr class="row ${c.id === selectedId ? 'active' : ''}" onclick="selectConv('${c.id}')">
-      <td>${c.needs_attention ? '<span class="attn-dot"></span>' : ''}${escapeHtml(c.awb)}</td>
-      <td>${escapeHtml(c.brand)}</td>
-      <td>${escapeHtml(c.reason_code)}</td>
-      <td>${escapeHtml(c.language)}</td>
-      <td><span class="pill ${escapeHtml(c.state)}">${escapeHtml(c.state)}</span></td>
-      <td>${c.age_minutes}m</td>
-    </tr>
-  `).join('') || `<tr><td colspan="6" style="color:#64748b">No conversations match filters.</td></tr>`;
-}
+  const items = data.items || [];
+  if (!selectedId && items.length) {
+    selectedId = items[0].id;
+  }
+  convRowsEl.innerHTML = items.map(it => {
+    const cls = it.id === selectedId ? 'row active' : 'row';
+    const attn = it.needs_attention ? '<span class="attn-dot" title="Needs Ops Attention">&#9679;</span>' : '';
+    const cityAge = `${it.city || '—'} · ${it.age_minutes ?? 0}m`;
+    return `<tr class="${cls}" data-conv-id="${esc(it.id)}">
+      <td><strong>${esc(it.awb)}</strong><br><small>${esc(it.brand)} &middot; ${esc(it.masked_phone)}</small></td>
+      <td><small>${esc(it.reason_code)}</small></td>
+      <td>${esc(it.language)}</td>
+      <td><span class="pill ${esc(it.state)}">${esc(it.state)}</span>${attn}</td>
+      <td><small>${esc(cityAge)}</small></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="empty-state">No conversations match current filters. Try clicking "Reset Demo Queue" above.</td></tr>';
 
-async function selectConv(id) {
-  const inp = document.getElementById('humanReplyInput');
-  if (selectedId && inp) replyDrafts[selectedId] = inp.value;
-  selectedId = id;
-  lastDetailSignature = '';
-  await loadDetail(true);
-  await loadList();
-}
+  convRowsEl.querySelectorAll('tr.row').forEach(row => {
+    row.addEventListener('click', () => {
+      selectedId = row.getAttribute('data-conv-id');
+      loadList();
+      loadDetail();
+    });
+  });
 
-async function loadDetail(force = false) {
-  if (!selectedId) return;
-  const res = await apiFetch(`/api/conversations/${encodeURIComponent(selectedId)}`);
-  const d = await res.json();
-  const c = d.conversation;
-  const s = d.shipment;
-  const isHuman = c.state === 'human';
-  const sig = `${c.id}|${c.state}|${d.messages.length}|${d.timeline.length}|${d.outbox.map(o => o.status + o.attempts).join(',')}`;
-  if (!force && sig === lastDetailSignature) return;
-  const activeInp = document.getElementById('humanReplyInput');
-  const hadFocus = activeInp && document.activeElement === activeInp;
-  if (activeInp) replyDrafts[c.id] = activeInp.value;
-  lastDetailSignature = sig;
-
-  document.getElementById('detailPanel').innerHTML = `
-    <div class="detail-body">
-      <div class="detail-header">
-        <div>
-          <div style="font-size:16px;font-weight:700">${escapeHtml(c.awb)} · ${escapeHtml(s.brand)}</div>
-          <div style="font-size:12px;color:#64748b">${escapeHtml(s.reason_code)} · ${escapeHtml(s.masked_phone)} · ${escapeHtml(s.city || '')} · COD ₹${s.cod_amount}</div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <a class="btn" href="${escapeHtml(c.chat_url)}" target="_blank">Open Chat</a>
-          ${isHuman
-            ? `<button class="btn warn" onclick="releaseConv('${c.id}')">Release to Agent</button>`
-            : `<button class="btn primary" onclick="takeoverConv('${c.id}')">Human Takeover</button>`}
-        </div>
-      </div>
-
-      <div class="chat-box">
-        ${d.messages.map(m => `
-          <div class="bubble ${escapeHtml(m.sender)}">
-            <div style="font-size:10px;color:#64748b;font-weight:600">${escapeHtml(m.sender.toUpperCase())}</div>
-            <div>${escapeHtml(m.text)}</div>
-            ${m.warning ? `<div class="warning-tag">⚠ ${escapeHtml(m.warning)}</div>` : ''}
-          </div>
-        `).join('')}
-      </div>
-
-      <form class="reply-form" onsubmit="sendHumanReply(event, '${c.id}')">
-        <input id="humanReplyInput" type="text" placeholder="Type human ops reply (agent stays silent once taken over)..." />
-        <button type="submit" class="btn primary">Send Reply</button>
-      </form>
-
-      <div>
-        <div style="font-size:12px;font-weight:700;margin-bottom:6px">Outbox Writes (${d.outbox.length})</div>
-        <div style="font-size:12px;color:#475569">
-          ${d.outbox.map(o => `<div>• <b>${escapeHtml(o.action)}</b> [${escapeHtml(o.status)}] attempts=${o.attempts} key=${escapeHtml(o.idempotency_key.slice(0,12))}</div>`).join('') || 'None yet'}
-        </div>
-      </div>
-
-      <div>
-        <div style="font-size:12px;font-weight:700;margin-bottom:6px">Masked Timeline</div>
-        <div class="timeline">
-          ${d.timeline.map(t => `<div class="tl-item"><b>${escapeHtml(t.type)}</b> — ${escapeHtml(t.detail)} <span style="color:#94a3b8">(${new Date(t.at).toLocaleTimeString()})</span></div>`).join('')}
-        </div>
-      </div>
-    </div>
-  `;
-  const newInp = document.getElementById('humanReplyInput');
-  if (newInp) {
-    newInp.value = replyDrafts[c.id] || '';
-    newInp.oninput = () => { replyDrafts[c.id] = newInp.value; };
-    if (hadFocus) newInp.focus();
+  if (selectedId && items.some(it => it.id === selectedId)) {
+    await loadDetail();
   }
 }
 
+async function loadDetail() {
+  if (!selectedId || !consolePw) return;
+  const res = await apiFetch(`/api/conversations/${encodeURIComponent(selectedId)}`);
+  if (!res.ok) return;
+  const d = await res.json();
+  const c = d.conversation;
+  const s = d.shipment;
+  const msgs = (d.messages || []).map(m =>
+    `<div class="bubble ${esc(m.sender)}">${esc(m.text)}<div class="b-meta">${esc(m.sender)} &middot; ${esc(fmtDate(m.at))}</div></div>`
+  ).join('');
+  const outboxHtml = (d.outbox || []).length
+    ? (d.outbox || []).map(o => `<span class="pill ${esc(o.status === 'succeeded' ? 'done' : 'handoff')}">TMS Outbox: ${esc(o.action)} (${esc(o.status)})</span>`).join(' ')
+    : '<span class="pill">TMS Outbox: none yet</span>';
+  const tl = (d.timeline || []).map(ev =>
+    `<div class="tl-item"><div><span class="kind">${esc(ev.type)}</span> &mdash; ${esc(ev.detail)}</div><div class="muted">${esc(fmtDate(ev.at))}</div></div>`
+  ).join('');
+  const isHuman = c.state === 'human';
+
+  detailPanelEl.innerHTML = `
+    <div class="detail-head">
+      <div>
+        <h3>${esc(c.awb)} (${esc(s.brand)})</h3>
+        <small>${esc(s.reason_code)} &middot; COD ₹${esc(s.cod_amount)} &middot; ${esc(s.city || '')} ${esc(s.pincode || '')}</small>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a class="btn btn-primary" href="${esc(c.chat_url)}" target="_blank" rel="noopener">Open Customer Chat &#8599;</a>
+        ${isHuman
+          ? `<button class="btn btn-outline" id="releaseBtn" type="button">Release Back to Agent</button>`
+          : `<button class="btn btn-warn" id="takeoverBtn" type="button">Take Over</button>`}
+      </div>
+    </div>
+    <div>
+      <strong>State:</strong> <span class="pill ${esc(c.state)}">${esc(c.state)}</span> &nbsp;
+      <strong>Outcome:</strong> ${esc(c.outcome || '—')} &nbsp;
+      <strong>Lang:</strong> ${esc(c.language)} &nbsp;
+      ${outboxHtml}
+    </div>
+    <div class="chat-box">${msgs}</div>
+    ${isHuman ? `<div class="reply-row">
+      <input id="humanMsg" type="text" placeholder="Reply as Dellivery Ops specialist (PII/promise warnings checked)..." />
+      <button class="btn btn-primary" id="humanSendBtn" type="button">Send</button>
+    </div>` : '<small style="color:var(--muted)">Click "Take Over" to pause automated agent turns and message the customer directly.</small>'}
+    <div class="timeline"><strong>Masked Audit Timeline (${(d.timeline || []).length})</strong>${tl}</div>
+  `;
+
+  const takeoverBtn = document.getElementById('takeoverBtn');
+  if (takeoverBtn) takeoverBtn.addEventListener('click', () => takeoverConv(c.id));
+
+  const releaseBtn = document.getElementById('releaseBtn');
+  if (releaseBtn) releaseBtn.addEventListener('click', () => releaseConv(c.id));
+
+  const humanSendBtn = document.getElementById('humanSendBtn');
+  if (humanSendBtn) humanSendBtn.addEventListener('click', () => sendHumanReply(c.id));
+}
+
 async function takeoverConv(id) {
-  await apiFetch(`/api/conversations/${id}/takeover`, { method: 'POST', body: JSON.stringify({ owner: 'ops' }) });
+  await apiFetch(`/api/conversations/${encodeURIComponent(id)}/takeover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ owner: 'ops-lead' }),
+  });
   await refreshAll();
 }
 
 async function releaseConv(id) {
-  await apiFetch(`/api/conversations/${id}/release`, { method: 'POST' });
+  await apiFetch(`/api/conversations/${encodeURIComponent(id)}/release`, { method: 'POST' });
   await refreshAll();
 }
 
-async function sendHumanReply(e, id) {
-  e.preventDefault();
-  const inp = document.getElementById('humanReplyInput');
-  const text = inp.value.trim();
-  if (!text) return;
-  inp.value = '';
-  replyDrafts[id] = '';
-  await apiFetch(`/api/conversations/${id}/reply`, {
+async function sendHumanReply(id) {
+  const inp = document.getElementById('humanMsg');
+  const txt = inp ? inp.value : '';
+  if (!txt.trim()) return;
+  const res = await apiFetch(`/api/conversations/${encodeURIComponent(id)}/reply`, {
     method: 'POST',
-    body: JSON.stringify({ text, owner: 'ops' })
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: txt }),
   });
+  const data = await res.json();
+  if (data.warning) {
+    alert('Safety warning: ' + data.warning);
+  }
   await refreshAll();
 }
 
 async function refreshAll() {
-  try {
-    await Promise.all([loadMetrics(), loadList(), loadDetail()]);
-  } catch (e) {
-    // Handled by auth overlay if 401
-  }
+  if (!consolePw) return;
+  await loadMetrics();
+  await loadList();
 }
 
-refreshAll();
-setInterval(refreshAll, 3000);
+[fSearch, fBrand, fReason, fState, fAttn].forEach(el => {
+  el.addEventListener('input', loadList);
+  el.addEventListener('change', loadList);
+});
+
+async function boot() {
+  await checkSessionInfo();
+  if (!consolePw) {
+    authOverlay.classList.remove('hidden');
+    return;
+  }
+  try {
+    await refreshAll();
+  } catch {}
+}
+
+boot();
+setInterval(() => {
+  if (consolePw) refreshAll().catch(() => {});
+}, 3000);

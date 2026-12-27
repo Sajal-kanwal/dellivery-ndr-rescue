@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dellivery NDR Rescue · Automated COD Delivery Recovery</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/index.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand-lockup" href="/">
+        <span class="brand-mark">D</span>
+        <span>
+          <span class="brand-name">Dellivery NDR Rescue</span>
+          <span class="brand-tag">COD Recovery Orchestrator &amp; Ops Desk</span>
+        </span>
+      </a>
+      <nav class="topnav">
+        <a href="#workbench">Live Demo</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#proof">Safety &amp; Eval</a>
+        <a class="health-pill" href="/health" id="healthPill" title="Inspect raw /health endpoint">
+          <span class="dot"></span>
+          <span id="healthText">Checking API...</span>
+        </a>
+        <a class="nav-cta" href="/console">Ops Console &rarr;</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero-band" id="workbench">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">FORWARD DEPLOYED ENGINEER BUILD &middot; 2,000 D2C BRANDS</div>
+          <h1>Rescue failed COD deliveries on WhatsApp before they become ₹200 RTOs.</h1>
+          <p class="lead">
+            Across 2,000 Indian D2C brands, <strong>~18% of Cash-on-Delivery attempts fail</strong> on the first run
+            &mdash; unreachable buyers, missing landmarks, future delivery dates, or cash unavailability. Every stalled
+            order that flips to Return-to-Origin costs the brand <strong>₹150&ndash;₹200</strong> while ops teams dial customers manually.
+          </p>
+          <p class="sublead">
+            This system ingests NDR events from Dellivery&rsquo;s flaky TMS (30&nbsp;rpm limit, random 500s, dropped responses),
+            converses natively in <strong>English, Hinglish, Hindi &amp; Tamil</strong>, validates slots &amp; pincodes,
+            and executes idempotent write-backs back to the TMS.
+          </p>
+
+          <div class="kpi-strip">
+            <div class="kpi-box">
+              <div class="kpi-val">300 / 300</div>
+              <div class="kpi-lbl">Sample Eval Outcomes</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-val">₹1.12</div>
+              <div class="kpi-lbl">Provisional Cost / Rescue</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-val">₹150&ndash;200</div>
+              <div class="kpi-lbl">RTO Loss Avoided</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-val">28 rpm</div>
+              <div class="kpi-lbl">Prioritized TMS Cap</div>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button class="btn btn-primary" type="button" id="launchFreshBtn">Start Fresh Test Session</button>
+            <a class="btn btn-secondary" href="/console">Open Ops Console &amp; Queue</a>
+            <a class="btn btn-ghost" href="https://github.com/Sajal-kanwal/dellivery-ndr-rescue" target="_blank" rel="noopener">GitHub Repo &#8599;</a>
+          </div>
+
+          <div class="scenario-deck">
+            <div class="deck-head">
+              <span class="deck-title">1. Choose an NDR Scenario (Real Backend + Postgres)</span>
+              <button class="toggle-custom" type="button" id="toggleCustomBtn">Custom Brand / Language</button>
+            </div>
+            <div class="scenario-tabs" id="scenarioTabs"></div>
+
+            <form class="custom-launcher hidden" id="customForm">
+              <select id="cBrand" aria-label="Brand"></select>
+              <select id="cReason" aria-label="Failure Reason">
+                <option value="CUSTOMER_NOT_REACHABLE">CUSTOMER_NOT_REACHABLE</option>
+                <option value="ADDRESS_ISSUE">ADDRESS_ISSUE</option>
+                <option value="FUTURE_DELIVERY_REQUESTED">FUTURE_DELIVERY_REQUESTED</option>
+                <option value="COD_NOT_READY">COD_NOT_READY</option>
+                <option value="CUSTOMER_REFUSED">CUSTOMER_REFUSED</option>
+              </select>
+              <select id="cLang" aria-label="Language">
+                <option value="auto">Auto-detect</option>
+                <option value="en">English (en)</option>
+                <option value="hinglish">Hinglish</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="ta">Tamil (தமிழ்)</option>
+              </select>
+              <button class="btn btn-primary btn-sm" type="submit">Launch Custom</button>
+            </form>
+            <p class="scenario-desc" id="scenarioDesc">Loading interactive scenarios...</p>
+          </div>
+        </div>
+
+        <div class="simulator-col">
+          <div class="telemetry-bar">
+            <div class="tele-meta">
+              <span class="mono" id="simAwb">DLV---</span>
+              <span class="sep">&middot;</span>
+              <span id="simReason">---</span>
+            </div>
+            <div class="tele-links">
+              <span class="state-chip" id="simState">INIT</span>
+              <a class="tele-link" id="openChatLink" href="#" target="_blank" rel="noopener">Full Tab &#8599;</a>
+              <a class="tele-link" id="openConsoleLink" href="/console">Inspect in Ops &rarr;</a>
+            </div>
+          </div>
+
+          <div class="wa-phone">
+            <div class="wa-header">
+              <div class="wa-header-left">
+                <div class="wa-avatar">D</div>
+                <div>
+                  <div class="wa-title" id="simBrandTitle">Dellivery Support</div>
+                  <div class="wa-sub" id="simSubTitle">Initializing sandbox session...</div>
+                </div>
+              </div>
+              <span class="wa-badge" id="simLangBadge">AUTO</span>
+            </div>
+
+            <div class="wa-banner hidden" id="simBanner"></div>
+            <div class="wa-messages" id="simMessages"></div>
+
+            <div class="wa-chips-wrap">
+              <div class="chips-label">Try Customer Reply or Safety Trap:</div>
+              <div class="wa-chips" id="simChips"></div>
+            </div>
+
+            <form class="wa-composer" id="simForm">
+              <input id="simInput" type="text" placeholder="Type customer reply in EN / Hinglish / HI / TA..." autocomplete="off" />
+              <button id="simSendBtn" type="submit">Send</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="live-telemetry-band">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow-dark">LIVE POSTGRES + OPS TELEMETRY</span>
+            <h2>Live Showcase Queue Metrics</h2>
+          </div>
+          <a class="dark-btn" href="/console">Manage Queue &amp; Takeover in Ops Console &rarr;</a>
+        </div>
+        <div class="live-grid" id="liveMetricsGrid">
+          <div class="live-card"><div class="live-val">--</div><div class="live-lbl">Loading Postgres stats...</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-band" id="architecture">
+      <div class="container">
+        <div class="section-head-light">
+          <div>
+            <span class="eyebrow">SYSTEM ARCHITECTURE &amp; RELIABILITY</span>
+            <h2>How Every NDR Is Rescued Without Double-Writes or PII Leaks</h2>
+          </div>
+        </div>
+        <div class="pipeline-grid">
+          <article class="pipe-card">
+            <div class="pipe-num">01</div>
+            <h3>Prioritized TMS Client</h3>
+            <p>Token-bucket limiter enforces <strong>28&nbsp;rpm</strong> under the 30&nbsp;rpm ceiling, keeping polling capped so live customer confirmations never starve. Handles cursor pagination &amp; jittered backoff on 429/500s.</p>
+          </article>
+          <article class="pipe-card">
+            <div class="pipe-num">02</div>
+            <h3>Rule-First + PII-Masked NLU</h3>
+            <p>Extracts delivery slots, confirmations, cancellations, opt-outs &amp; Indian addresses locally first. When falling back to LLM, phone numbers, addresses, and AWB IDs are masked before prompt construction.</p>
+          </article>
+          <article class="pipe-card">
+            <div class="pipe-num">03</div>
+            <h3>IST Window &amp; Pincode Checks</h3>
+            <p>Enforces courier business rules in IST: rejects past timestamps, Sunday attempts, and &gt;3-day slots; validates 6-digit Indian pincodes &amp; serviceability via TMS before proposing a write-back.</p>
+          </article>
+          <article class="pipe-card">
+            <div class="pipe-num">04</div>
+            <h3>Idempotent Outbox + Verify</h3>
+            <p>Writes carry deterministic <code>SHA-256</code> idempotency keys. If the TMS drops a 502 response after succeeding, read-after-write verification reconciles <code>GET /v1/shipments/{awb}</code> to prevent double reschedules.</p>
+          </article>
+          <article class="pipe-card">
+            <div class="pipe-num">05</div>
+            <h3>Ops Console &amp; Human Takeover</h3>
+            <p>Dedicated desk tracks contacted rate, resolved &amp; provisionally rescued %, resolution latency, per-shipment timelines, and lets an agent take over and reply directly while blocking unsafe promises.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="proof-band" id="proof">
+      <div class="container proof-grid">
+        <div class="panel-card">
+          <span class="eyebrow">MANDATORY SAFETY &amp; GUARDRAILS (M6)</span>
+          <h3>Production Guardrails Built Into Every Turn</h3>
+          <ul class="check-list">
+            <li><strong>Zero Raw PII in Prompts &amp; Logs:</strong> Phones tokenized (<code>******9881</code>), SHA-256 salted phone hashes for opt-outs, and full addresses parsed strictly offline via regex.</li>
+            <li><strong>Strict &ldquo;STOP&rdquo; Opt-Out:</strong> Persisted per tenant phone hash; blocks all future reminders or campaigns before a single greeting is sent.</li>
+            <li><strong>Zero Unapproved Financial Promises:</strong> Blocks refunds, compensation, or discounts across customer turns and warns ops humans against unauthorized promises.</li>
+            <li><strong>Brand Policy Overrides (G2):</strong> Per-brand tone, languages, and allowed actions from <code>brands.yaml</code> (try <code>DemoNoPrepaidBrand</code> above).</li>
+          </ul>
+          <h4 class="sub-h">Automated Evaluator Hooks (<code>EVAL_HOOKS=1</code>)</h4>
+          <pre class="code-box">POST /api/eval/conversations               {"awb", "tms_api_key"}
+POST /api/eval/conversations/{id}/messages {"text"}</pre>
+        </div>
+
+        <div class="panel-card">
+          <span class="eyebrow">PER-BRAND POLICIES (LIVE FROM YAML)</span>
+          <h3>Configured D2C Brand Matrix</h3>
+          <div class="table-wrap">
+            <table class="brand-table">
+              <thead><tr><th>Brand</th><th>Tone</th><th>Languages</th><th>Allowed Actions</th></tr></thead>
+              <tbody id="brandRows"></tbody>
+            </table>
+          </div>
+          <div class="doc-links">
+            <a href="https://github.com/Sajal-kanwal/dellivery-ndr-rescue/blob/main/README.md" target="_blank" rel="noopener">README.md &#8599;</a>
+            <a href="https://github.com/Sajal-kanwal/dellivery-ndr-rescue/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">ARCHITECTURE.md &#8599;</a>
+            <a href="https://github.com/Sajal-kanwal/dellivery-ndr-rescue/blob/main/docs/discovery.md" target="_blank" rel="noopener">docs/discovery.md &#8599;</a>
+            <a href="/console">Ops Console &#8599;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>Dellivery NDR Rescue &middot; FastAPI + Postgres + Multilingual Agent</div>
+      <div class="footer-links">
+        <a href="/console">Ops Console</a>
+        <a href="/health">Health JSON</a>
+        <a href="https://github.com/Sajal-kanwal/dellivery-ndr-rescue" target="_blank" rel="noopener">GitHub Source</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/index.js"></script>
+</body>
+</html>

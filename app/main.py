@@ -123,6 +123,9 @@ def create_app(
             headers={"WWW-Authenticate": 'Basic realm="Dellivery Ops Console"'},
         )
 
+    from app.routes_demo import register_demo_routes
+
+    register_demo_routes(app, get_session, require_console_auth)
     register_public_routes(app, get_session, STATIC_DIR)
     register_console_routes(app, get_session, require_console_auth, STATIC_DIR)
     return app

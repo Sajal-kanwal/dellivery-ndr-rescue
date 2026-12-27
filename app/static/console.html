@@ -3,79 +3,89 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dellivery NDR Ops Console</title>
+  <title>Dellivery NDR Rescue · Ops Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/console.css" />
 </head>
 <body>
   <header>
-    <div>
-      <h1>Dellivery NDR Rescue — Ops Desk</h1>
-      <div class="sub">Live queue, human takeover, masked timeline, and ROI metrics (auto-refresh 3s)</div>
+    <div class="header-brand">
+      <a class="back-hub" href="/">&larr; Product Hub &amp; Live Demo</a>
+      <span class="hdr-sep">|</span>
+      <strong>Dellivery NDR Ops Desk</strong>
+      <span class="live-badge">PII Masked &middot; 3s Sync</span>
     </div>
-    <div>
-      <button class="btn" onclick="refreshAll()">Refresh now</button>
+    <div class="header-actions">
+      <button class="hdr-btn" id="seedDemoBtn" type="button" title="Reset or seed 6 realistic demo NDRs">Reset Demo Queue</button>
+      <a class="hdr-btn hdr-link" href="/health" target="_blank" rel="noopener">API Health</a>
+      <button class="hdr-btn" id="logoutBtn" type="button">Lock</button>
     </div>
   </header>
 
-  <div class="container">
-    <div class="metrics-grid" id="metricsGrid"></div>
+  <div class="wrap">
+    <div class="metrics-grid" id="metricsGrid">
+      <div class="metric"><div class="val">--</div><div class="lbl">Loading metrics...</div></div>
+    </div>
 
     <div class="filters">
-      <input id="fSearch" type="text" placeholder="Search AWB..." oninput="loadList()" />
-      <select id="fBrand" onchange="loadList()"><option value="">All brands</option></select>
-      <select id="fReason" onchange="loadList()">
-        <option value="">All reasons</option>
-        <option value="CUSTOMER_NOT_REACHABLE">Not reachable</option>
-        <option value="ADDRESS_ISSUE">Address issue</option>
-        <option value="FUTURE_DELIVERY_REQUESTED">Future delivery</option>
-        <option value="COD_NOT_READY">COD not ready</option>
-        <option value="CUSTOMER_REFUSED">Refused / not ordered</option>
+      <input id="fSearch" type="text" placeholder="Search AWB / NDR ID / City..." />
+      <input id="fBrand" type="text" placeholder="Brand filter (e.g. Plum, boAt)" />
+      <select id="fReason" aria-label="Filter by failure reason">
+        <option value="">All Reasons</option>
+        <option value="CUSTOMER_NOT_REACHABLE">Customer Not Reachable</option>
+        <option value="ADDRESS_ISSUE">Address Issue</option>
+        <option value="FUTURE_DELIVERY_REQUESTED">Future Delivery</option>
+        <option value="COD_NOT_READY">COD Not Ready</option>
+        <option value="CUSTOMER_REFUSED">Customer Refused</option>
       </select>
-      <select id="fState" onchange="loadList()">
-        <option value="">All states</option>
+      <select id="fState" aria-label="Filter by state">
+        <option value="">All States</option>
         <option value="opened">Opened</option>
         <option value="collecting">Collecting</option>
         <option value="confirming">Confirming</option>
-        <option value="writing">Writing</option>
         <option value="done">Done</option>
         <option value="handoff">Handoff</option>
-        <option value="human">Human</option>
-        <option value="opted_out">Opted out</option>
+        <option value="human">Human Takeover</option>
+        <option value="opted_out">Opted Out</option>
         <option value="closed">Closed</option>
       </select>
-      <label><input type="checkbox" id="fAttn" onchange="loadList()" /> Needs attention</label>
+      <label class="attn-toggle"><input id="fAttn" type="checkbox" /> Needs attention only</label>
     </div>
 
     <div class="workspace">
-      <div class="panel">
-        <table>
-          <thead>
-            <tr>
-              <th>AWB</th>
-              <th>Brand</th>
-              <th>Reason</th>
-              <th>Lang</th>
-              <th>State</th>
-              <th>Age</th>
-            </tr>
-          </thead>
-          <tbody id="convRows"></tbody>
-        </table>
+      <div class="card">
+        <div class="list-wrap">
+          <table>
+            <thead>
+              <tr><th>AWB &middot; Brand</th><th>Reason</th><th>Lang</th><th>State</th><th>City / Age</th></tr>
+            </thead>
+            <tbody id="convRows"></tbody>
+          </table>
+        </div>
       </div>
 
-      <div class="panel" id="detailPanel">
-        <div class="detail-body" style="color: var(--muted);">Select a conversation from the queue to inspect chat, timeline, and takeover controls.</div>
+      <div class="card detail-panel" id="detailPanel">
+        <div class="empty-state">Select a shipment on the left to inspect its masked chat transcript, outbox verification status, event timeline, or take over manually.</div>
       </div>
     </div>
   </div>
 
-  <div class="auth-overlay" id="authOverlay">
+  <div class="auth-overlay hidden" id="authOverlay">
     <form class="auth-card" id="loginForm">
-      <h3 style="margin:0 0 6px 0">Ops Console Login</h3>
-      <div style="font-size:12px;color:#64748b">Enter console password (default in .env.example: dellivery-ops-dev)</div>
-      <input type="password" id="pwInput" placeholder="Password" required />
-      <div id="authErr" style="color:#dc2626;font-size:12px;margin-bottom:8px;"></div>
-      <button type="submit" class="btn primary" style="width:100%">Unlock Console</button>
+      <div class="auth-eyebrow">OPS OPERATOR AUTHENTICATION</div>
+      <h3>Unlock Dellivery NDR Ops Console</h3>
+      <p>Single operator password &mdash; no username required. Protects human takeover controls, conversation logs, and queue seeding.</p>
+      <input id="pwInput" type="password" placeholder="Enter Ops password" autocomplete="current-password" />
+      <div class="auth-btns">
+        <button type="submit">Unlock Console</button>
+        <button type="button" class="demo-unlock hidden" id="demoLoginBtn">1-Click Demo Access (dellivery-ops-dev)</button>
+      </div>
+      <div class="auth-footer">
+        <a href="/">&larr; Back to Live Customer Simulator</a>
+      </div>
+      <div class="err" id="authErr"></div>
     </form>
   </div>
 

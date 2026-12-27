@@ -18,6 +18,8 @@ from app.pii import decrypt_secret, encrypt_secret
 from app.tms import TMSClient, TMSClientError
 
 STATIC_ASSETS = {
+    "index.css": "text/css; charset=utf-8",
+    "index.js": "application/javascript; charset=utf-8",
     "console.css": "text/css; charset=utf-8",
     "console.js": "application/javascript; charset=utf-8",
 }
@@ -30,16 +32,9 @@ def register_public_routes(app: FastAPI, get_session: Any, static_dir: Path) -> 
     async def health() -> dict[str, bool]:
         return {"ok": True}
 
-    @app.get("/", response_class=HTMLResponse)
-    async def index() -> HTMLResponse:
-        return HTMLResponse(
-            "<html><body style='font-family:system-ui;max-width:680px;margin:40px auto;padding:16px'>"
-            "<h1>Dellivery NDR Rescue</h1>"
-            "<p>Automated WhatsApp-style NDR recovery agent &amp; ops desk.</p>"
-            "<ul><li><a href='/console'>Ops Console</a></li>"
-            "<li><a href='/health'>Health Check</a></li></ul>"
-            "</body></html>"
-        )
+    @app.get("/")
+    async def index() -> FileResponse:
+        return FileResponse(static_dir / "index.html", media_type="text/html; charset=utf-8")
 
     @app.get("/static/{asset_name}")
     async def static_asset(asset_name: str) -> FileResponse:

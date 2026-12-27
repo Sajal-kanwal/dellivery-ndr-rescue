@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dellivery Support Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --wa-header: #075e54;
@@ -18,8 +21,8 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #d1d7db;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      background: #0b1422;
       color: var(--text);
       display: flex;
       justify-content: center;
@@ -32,8 +35,21 @@
       display: flex;
       flex-direction: column;
       background: var(--wa-bg);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
     }
+    .nav-strip {
+      background: #064e3b;
+      color: #ccfbf1;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .nav-strip a { color: #ccfbf1; text-decoration: none; }
+    .nav-strip a:hover { text-decoration: underline; }
     .header {
       background: var(--wa-header);
       color: #fff;
@@ -49,9 +65,10 @@
       background: #25d366; color: #075e54;
       font-weight: 700; display: grid; place-items: center;
     }
-    .title { font-size: 15px; font-weight: 600; }
-    .subtitle { font-size: 12px; opacity: 0.85; }
+    .title { font-size: 15px; font-weight: 700; }
+    .subtitle { font-size: 11.5px; opacity: 0.88; font-family: "JetBrains Mono", monospace; }
     .badge {
+      font-family: "JetBrains Mono", monospace;
       font-size: 11px; padding: 3px 8px; border-radius: 12px;
       background: rgba(255, 255, 255, 0.18); text-transform: uppercase;
     }
@@ -68,21 +85,22 @@
       padding: 8px 11px;
       border-radius: 10px;
       font-size: 14px;
-      line-height: 1.4;
+      line-height: 1.42;
       box-shadow: 0 1px 1px rgba(0,0,0,0.08);
       word-wrap: break-word;
+      white-space: pre-wrap;
     }
     .msg.agent { align-self: flex-start; background: var(--wa-in); border-top-left-radius: 2px; }
     .msg.human { align-self: flex-start; background: var(--wa-human); border-top-left-radius: 2px; border-left: 3px solid #2563eb; }
     .msg.customer { align-self: flex-end; background: var(--wa-out); border-top-right-radius: 2px; }
     .meta { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: right; }
     .chips {
-      display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto;
+      display: flex; gap: 6px; padding: 7px 10px; overflow-x: auto;
       background: #f6f6f6; border-top: 1px solid #e2e2e2;
     }
     .chip {
       border: 1px solid #cbd5e1; background: #fff; color: var(--wa-header);
-      border-radius: 16px; padding: 5px 10px; font-size: 12px; cursor: pointer; white-space: nowrap;
+      border-radius: 16px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
     }
     .chip:hover { background: #eefaf7; }
     .composer {
@@ -91,21 +109,26 @@
     }
     .composer input {
       flex: 1; padding: 10px 14px; border-radius: 22px; border: 1px solid #cbd5e1;
-      font-size: 14px; outline: none;
+      font-size: 14px; outline: none; font-family: inherit;
     }
     .composer button {
       background: var(--wa-accent); color: #fff; border: none; border-radius: 22px;
-      padding: 0 18px; font-weight: 600; cursor: pointer;
+      padding: 0 18px; font-weight: 700; cursor: pointer; font-family: inherit;
     }
     .composer button:disabled { opacity: 0.5; cursor: not-allowed; }
     .status-banner {
-      background: #fff3cd; color: #664d03; padding: 7px 12px; font-size: 12px; text-align: center;
+      background: #fff3cd; color: #664d03; padding: 8px 12px; font-size: 12px; font-weight: 600; text-align: center;
       display: none;
     }
+    .status-banner a { color: #075e54; font-weight: 700; }
   </style>
 </head>
 <body>
   <div class="phone">
+    <div class="nav-strip">
+      <a href="/">&larr; Product Hub &amp; Demo</a>
+      <a id="opsJumpLink" href="/console">Inspect in Ops Console &rarr;</a>
+    </div>
     <div class="header">
       <div class="header-left">
         <div class="avatar">D</div>
@@ -140,6 +163,7 @@
     const brandTitle = document.getElementById('brandTitle');
     const subTitle = document.getElementById('subTitle');
     const statusBanner = document.getElementById('statusBanner');
+    const opsJumpLink = document.getElementById('opsJumpLink');
 
     let lastMsgCount = 0;
 
@@ -159,7 +183,7 @@
       const res = await fetch(`/api/chat/${encodeURIComponent(token)}`);
       if (!res.ok) {
         statusBanner.style.display = 'block';
-        statusBanner.textContent = 'Invalid or expired chat link.';
+        statusBanner.innerHTML = 'Invalid or expired chat link. <a href="/">Launch a live session on the Hub &rarr;</a>';
         sendBtn.disabled = true;
         return;
       }
@@ -167,6 +191,7 @@
       brandTitle.textContent = `${data.brand} via Dellivery`;
       subTitle.textContent = `AWB ${data.awb} · COD ₹${data.cod_amount || 0}`;
       stateBadge.textContent = (data.state || '').toUpperCase();
+      opsJumpLink.href = `/console?awb=${encodeURIComponent(data.awb)}`;
 
       if (data.state === 'opted_out') {
         statusBanner.style.display = 'block';
@@ -174,6 +199,9 @@
       } else if (data.state === 'human') {
         statusBanner.style.display = 'block';
         statusBanner.textContent = 'A support specialist has joined this chat.';
+      } else if (data.state === 'done') {
+        statusBanner.style.display = 'block';
+        statusBanner.innerHTML = `Confirmed &amp; synced to TMS. <a href="/console?awb=${encodeURIComponent(data.awb)}">View Timeline in Ops &rarr;</a>`;
       } else {
         statusBanner.style.display = 'none';
       }
@@ -182,7 +210,7 @@
         lastMsgCount = data.messages.length;
         messagesEl.innerHTML = data.messages.map(m => {
           const senderLabel = m.sender === 'human' ? 'Ops Specialist · ' : '';
-          return `<div class="msg ${m.sender}">
+          return `<div class="msg ${escapeHtml(m.sender)}">
             <div>${escapeHtml(m.text)}</div>
             <div class="meta">${senderLabel}${fmtTime(m.at)}</div>
           </div>`;

@@ -66,6 +66,12 @@ async def handle_customer_message(
     if conv is None:
         raise KeyError(f"Unknown conversation_id: {conversation_id}")
 
+    if conv.tenant == "demo":
+        from app.demo import DEMO_TMS_API_KEY, DemoTMSClient
+
+        tms_client = DemoTMSClient()
+        api_key = DEMO_TMS_API_KEY
+
     shipment = (
         await session.execute(
             select(Shipment).where(Shipment.tenant == conv.tenant, Shipment.ndr_id == conv.ndr_id)
