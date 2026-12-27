@@ -143,8 +143,12 @@ a { color: inherit; }
   gap: 28px;
   align-items: start;
 }
+.hero-copy, .simulator-col, .panel-card, .scenario-deck, .pipe-card, .kpi-box, .wa-chips-wrap {
+  min-width: 0;
+}
 .eyebrow {
   display: inline-block;
+  max-width: 100%;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
@@ -430,6 +434,7 @@ a { color: inherit; }
 }
 .wa-composer input {
   flex: 1;
+  min-width: 0;
   border: 1px solid #cbd5e1;
   border-radius: 20px;
   padding: 8px 12px;
@@ -542,6 +547,7 @@ a { color: inherit; }
 }
 .check-list li { margin-bottom: 9px; }
 .sub-h { font-size: 14px; margin: 0 0 8px; }
+.table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .code-box {
   margin: 0;
   background: var(--asphalt);
@@ -550,9 +556,9 @@ a { color: inherit; }
   border-radius: 8px;
   font-family: var(--font-mono);
   font-size: 12px;
+  max-width: 100%;
   overflow-x: auto;
 }
-.table-wrap { overflow-x: auto; }
 .brand-table {
   width: 100%;
   border-collapse: collapse;
@@ -604,14 +610,22 @@ a { color: inherit; }
 .footer-links a:hover { color: #fff; }
 
 @media (max-width: 1040px) {
-  .hero-grid { grid-template-columns: 1fr; }
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
   .pipeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .proof-grid { grid-template-columns: 1fr; }
+  .proof-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
+  .container { padding: 0 14px; }
+  .topbar-inner { gap: 8px; }
+  .brand-tag { display: none; }
+  .brand-name { font-size: 14px; }
+  .topnav { gap: 8px; }
+  .nav-cta { padding: 6px 10px; font-size: 12px; }
   .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scenario-tabs { grid-template-columns: 1fr; }
-  .custom-launcher { grid-template-columns: 1fr; }
-  .pipeline-grid { grid-template-columns: 1fr; }
+  .scenario-tabs { grid-template-columns: minmax(0, 1fr); }
+  .custom-launcher { grid-template-columns: minmax(0, 1fr); }
+  .pipeline-grid { grid-template-columns: minmax(0, 1fr); }
   .topnav a:not(.nav-cta):not(.health-pill) { display: none; }
+  .wa-phone { height: 460px; }
+  .panel-card { padding: 15px; }
 }
